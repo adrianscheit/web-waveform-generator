@@ -238,10 +238,16 @@ navigator.mediaDevices?.addEventListener?.('devicechange', () => {
 });
 void checkAudioOutputDevices();
 
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', (event) => {
     stopDrawing();
-    if (audioContext) {
+    if (!event.persisted && audioContext) {
         void audioContext.close();
+    }
+});
+
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted && channels && animationFrameId === null) {
+        drawFrame();
     }
 });
 

@@ -97,8 +97,14 @@ export class Generator {
         form.className = 'wave-shaper';
         form.addEventListener('submit', (event) => event.preventDefault());
 
-        const slopeInput = this.addPercentageInput(form, 'Slope', (value) => this.waveShaperCurve.setSlope(value));
-        const shiftInput = this.addPercentageInput(form, 'Shift (PWM)', (value) => this.waveShaperCurve.setShift(value));
+        const slopeInput = this.addPercentageInput(form, 'Slope', (value) => {
+            this.waveShaperCurve.setSlope(value);
+            this.syncWaveShaperCurve();
+        });
+        const shiftInput = this.addPercentageInput(form, 'Shift (PWM)', (value) => {
+            this.waveShaperCurve.setShift(value);
+            this.syncWaveShaperCurve();
+        });
 
         const reset = document.createElement('button');
         reset.type = 'reset';
@@ -110,10 +116,19 @@ export class Generator {
             shiftInput.value = '50';
             this.waveShaperCurve.setSlope(50);
             this.waveShaperCurve.setShift(50);
+            this.syncWaveShaperCurve();
         });
 
         form.appendChild(this.waveShaperCurve.canvas);
         return form;
+    }
+
+    /**
+     * `WaveShaperNode.curve` copies the array when assigned, so mutating the
+     * curve buffer in place is not enough — reassign it to update the audio.
+     */
+    private syncWaveShaperCurve(): void {
+        this.waveShaper.curve = this.waveShaperCurve.curve;
     }
 
     private addPercentageInput(

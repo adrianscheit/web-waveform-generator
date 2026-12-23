@@ -64,6 +64,13 @@ autoplay), missing audio output device, and unknown errors. Route errors through
 - Load generated JS from `pages/index.js` and CSS from `pages/styles.css`.
 - Keep the bundle free of eval-like constructs (Bun's production build is fine).
 
+### Web Audio gotchas
+
+- `WaveShaperNode.curve` copies the array on assignment. After mutating a curve buffer, reassign
+  `waveShaper.curve` (see `Generator.syncWaveShaperCurve`) or the audio graph will not update.
+- The output goes through a `DynamicsCompressorNode` limiter in `Channels` to prevent clipping.
+- Use `parseClamped` from `src/util.ts` for all numeric input values.
+
 ### Code style
 
 - 4 spaces, double quotes in TS, semicolons, trailing commas in multiline calls.
