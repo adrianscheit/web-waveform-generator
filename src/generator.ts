@@ -111,21 +111,29 @@ export class Generator {
         form.className = 'wave-shaper';
         form.addEventListener('submit', (event) => event.preventDefault());
 
+        const reset = document.createElement('button');
+        reset.type = 'reset';
+        reset.className = 'button button--small';
+        reset.textContent = 'Reset';
+        reset.title = 'Reset slope and shift to 50%';
+
+        function updateResetRelevance(): void {
+            reset.disabled = slopeInput.value === '50' && shiftInput.value === '50';
+        }
+
         const slopeInput = this.addPercentageInput(form, 'Slope', (value) => {
             this.waveShaperCurve.setSlope(value);
             this.syncWaveShaperCurve();
             this.notifyChange();
+            updateResetRelevance();
         });
         const shiftInput = this.addPercentageInput(form, 'Shift (PWM)', (value) => {
             this.waveShaperCurve.setShift(value);
             this.syncWaveShaperCurve();
             this.notifyChange();
+            updateResetRelevance();
         });
 
-        const reset = document.createElement('button');
-        reset.type = 'reset';
-        reset.className = 'button button--small';
-        reset.textContent = 'Reset';
         form.appendChild(reset);
         form.addEventListener('reset', () => {
             slopeInput.value = '50';
@@ -134,7 +142,9 @@ export class Generator {
             this.waveShaperCurve.setShift(50);
             this.syncWaveShaperCurve();
             this.notifyChange();
+            updateResetRelevance();
         });
+        updateResetRelevance();
 
         form.appendChild(this.waveShaperCurve.canvas);
         return form;

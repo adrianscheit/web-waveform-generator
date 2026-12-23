@@ -120,6 +120,22 @@ body {
     cursor: not-allowed;
 }
 
+input:disabled,
+select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.hint[hidden] {
+    display: none;
+}
+
 .button--primary {
     background: var(--accent);
     border-color: var(--accent);

@@ -26,7 +26,13 @@ export class Channel {
         header.className = 'channel__header';
         const heading = header.appendChild(document.createElement('h2'));
         heading.textContent = `Channel ${index}`;
-        heading.appendChild(Generator.createGainInput(this.gain, () => this.scheduleDraw()));
+        const gainControl = Generator.createGainInput(this.gain, () => this.scheduleDraw());
+        const gainInput = gainControl.querySelector('input');
+        const gainHint = document.createElement('span');
+        gainHint.className = 'hint';
+        gainHint.textContent = 'Add a generator first';
+        gainControl.appendChild(gainHint);
+        heading.appendChild(gainControl);
 
         const table = this.element.appendChild(document.createElement('table'));
         table.className = 'channel__table';
@@ -39,14 +45,30 @@ export class Channel {
         }
         const tbody = table.appendChild(document.createElement('tbody'));
 
+        const updateGainRelevance = () => {
+            const hasGenerators = tbody.children.length > 0;
+            if (gainInput) {
+                gainInput.disabled = !hasGenerators;
+            }
+            gainHint.hidden = hasGenerators;
+            gainControl.title = hasGenerators
+                ? ''
+                : 'Channel gain has no effect until a generator is added';
+        };
+        updateGainRelevance();
+
         const button = this.element.appendChild(document.createElement('button'));
         button.type = 'button';
         button.className = 'button';
         button.textContent = 'Add generator';
         button.addEventListener('click', () => {
-            const generator = new Generator(audioContext, () => this.scheduleDraw());
+            const generator = new Generator(audioContext, () => {
+                this.scheduleDraw();
+                updateGainRelevance();
+            });
             tbody.appendChild(generator.tr);
             generator.gain.connect(this.analyser);
+            updateGainRelevance();
             this.scheduleDraw();
         });
 
