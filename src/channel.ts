@@ -1,9 +1,12 @@
 import { Generator } from "./generator";
+import { formatGainPercent, parseClamped } from "./util";
 import {
     DEFAULT_ZOOM,
     findTriggeredWindowStart,
+    formatFrequency,
     formatTimeMs,
     getVisibleSamples,
+    measureWaveform,
     MAX_ZOOM,
     MIN_ZOOM,
 } from "./waveform";
@@ -23,6 +26,7 @@ export class Channel {
     readonly element: HTMLElement = document.createElement('section');
     readonly canvasContext: CanvasRenderingContext2D;
     private readonly sampleRate: number;
+    private readonly measurementReadout: HTMLElement;
     private zoom: number = DEFAULT_ZOOM;
     private drawRequestId: number | null = null;
     private settleDrawTimerId: number | null = null;
@@ -41,13 +45,13 @@ export class Channel {
         header.className = 'channel__header';
         const heading = header.appendChild(document.createElement('h2'));
         heading.textContent = `Channel ${index}`;
-        const gainControl = Generator.createGainInput(this.gain, () => this.scheduleDraw());
+        const gainControl = Generator.createGainInput(this.gain, () => this.scheduleDraw(), 'Channel gain');
         const gainInput = gainControl.querySelector('input');
         const gainHint = document.createElement('span');
         gainHint.className = 'hint';
         gainHint.textContent = 'Add a generator first';
         gainControl.appendChild(gainHint);
-        heading.appendChild(gainControl);
+        header.appendChild(gainControl);
 
         const table = this.element.appendChild(document.createElement('table'));
         table.className = 'channel__table';
@@ -102,15 +106,18 @@ export class Channel {
         zoomLabel.appendChild(zoomInput);
         const zoomReadout = document.createElement('span');
         zoomReadout.className = 'hint';
+        this.measurementReadout = document.createElement('span');
+        this.measurementReadout.className = 'hint scope-measurements';
         scopeControls.appendChild(zoomLabel);
         scopeControls.appendChild(zoomReadout);
+        scopeControls.appendChild(this.measurementReadout);
 
         const updateZoomReadout = () => {
             const samples = getVisibleSamples(Channel.fftSize, this.zoom);
             zoomReadout.textContent = `×${this.zoom} · ${formatTimeMs((samples / this.sampleRate) * 1000)}`;
         };
         zoomInput.addEventListener('input', () => {
-            this.zoom = Number(zoomInput.value);
+            this.zoom = parseClamped(zoomInput.value, MIN_ZOOM, MAX_ZOOM, DEFAULT_ZOOM);
             updateZoomReadout();
             this.scheduleDraw();
         });
@@ -187,6 +194,9 @@ export class Channel {
         context.lineWidth = 2;
         context.beginPath();
         const windowStart = findTriggeredWindowStart(data, sampleCount);
+        const measurements = measureWaveform(data, windowStart, sampleCount, this.sampleRate);
+        this.measurementReadout.textContent =
+            `${formatFrequency(measurements.frequencyHz)} · p-p ${formatGainPercent(measurements.peakToPeak)}`;
         const step = width / sampleCount;
         for (let i = 0; i < sampleCount; ++i) {
             const sample = data[windowStart + i];

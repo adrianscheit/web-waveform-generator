@@ -36,7 +36,8 @@ bun run check      # typecheck + test + build (run before finishing any change)
 - `src/channel.ts` — per-channel gain, generator table and oscilloscope canvas.
 - `src/generator.ts` — oscillator → wave shaper → gain graph and row UI.
 - `src/wave-shaper-curve.ts` — draws the curve; math lives in `src/curve.ts`.
-- `src/waveform.ts` — pure oscilloscope trigger helper for a stable trace.
+- `src/waveform.ts` — pure oscilloscope trigger and measurement helpers for a stable trace
+  and the frequency/amplitude readout.
 - `src/audio-errors.ts` — classifies Web Audio errors into issue kinds and user messages.
 - `src/util.ts` — shared pure helpers (`clamp`, `parseClamped`, `formatGainPercent`).
 - `pages/index.html`, `pages/styles.css` — static shell and styles.

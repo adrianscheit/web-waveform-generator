@@ -61,3 +61,78 @@ export function findTriggeredWindowStart(data: Uint8Array, sampleCount: number):
     const offset = findRisingEdge(data, lastStart + 1);
     return offset > 0 ? offset : lastStart;
 }
+
+export interface WaveformMeasurements {
+    /** RMS amplitude normalized to full scale in [0, 1]. */
+    rms: number;
+    /** Peak-to-peak amplitude normalized to full scale in [0, 1]. */
+    peakToPeak: number;
+    /** Fundamental frequency estimated from rising crossings, or `null`. */
+    frequencyHz: number | null;
+}
+
+/**
+ * Measures the visible waveform window. Amplitude values are normalized to
+ * the analyser's full scale, and the frequency is derived from the spacing
+ * between the first and last rising midpoint crossings. Returns zero
+ * amplitudes and a `null` frequency when the window is empty or silent.
+ */
+export function measureWaveform(
+    data: Uint8Array,
+    start: number,
+    sampleCount: number,
+    sampleRate: number,
+): WaveformMeasurements {
+    const begin = Math.min(data.length, Math.max(0, Math.round(start)));
+    const end = Math.min(data.length, begin + Math.max(0, Math.round(sampleCount)));
+    const count = end - begin;
+    if (count === 0) {
+        return { rms: 0, peakToPeak: 0, frequencyHz: null };
+    }
+
+    let sumSquares = 0;
+    let min = 255;
+    let max = 0;
+    let crossings = 0;
+    let firstCrossing = -1;
+    let lastCrossing = -1;
+    for (let i = begin; i < end; ++i) {
+        const sample = data[i];
+        const centered = (sample - MIDPOINT) / MIDPOINT;
+        sumSquares += centered * centered;
+        if (sample < min) {
+            min = sample;
+        }
+        if (sample > max) {
+            max = sample;
+        }
+        if (i > begin && data[i - 1] < MIDPOINT && sample >= MIDPOINT) {
+            if (firstCrossing === -1) {
+                firstCrossing = i;
+            }
+            lastCrossing = i;
+            crossings += 1;
+        }
+    }
+
+    const rms = Math.sqrt(sumSquares / count);
+    const peakToPeak = (max - min) / 255;
+    let frequencyHz: number | null = null;
+    if (crossings >= 2 && sampleRate > 0 && lastCrossing > firstCrossing) {
+        const spanSeconds = (lastCrossing - firstCrossing) / sampleRate;
+        frequencyHz = (crossings - 1) / spanSeconds;
+    }
+    return { rms, peakToPeak, frequencyHz };
+}
+
+export function formatFrequency(hz: number | null): string {
+    if (hz === null || !Number.isFinite(hz) || hz <= 0) {
+        return "—";
+    }
+    if (hz >= 1000) {
+        const kilohertz = hz / 1000;
+        const text = kilohertz.toFixed(kilohertz >= 10 ? 1 : 2).replace(/\.?0+$/, "");
+        return `${text} kHz`;
+    }
+    return `${Math.round(hz)} Hz`;
+}

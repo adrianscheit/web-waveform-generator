@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { clamp, formatGainPercent, parseClamped } from "../src/util";
+import { clamp, formatGainPercent, parseClamped, parseOptionalClamped } from "../src/util";
 
 describe("clamp", () => {
     test("clamps values to the given range", () => {
@@ -23,6 +23,21 @@ describe("parseClamped", () => {
     test("returns the fallback for invalid input", () => {
         expect(parseClamped("", 1, 50000, 440)).toBe(440);
         expect(parseClamped("abc", 1, 50000, 440)).toBe(440);
+    });
+});
+
+describe("parseOptionalClamped", () => {
+    test("parses and clamps numeric strings", () => {
+        expect(parseOptionalClamped("432", 1, 50000)).toBe(432);
+        expect(parseOptionalClamped("0", 1, 50000)).toBe(1);
+        expect(parseOptionalClamped("999999", 1, 50000)).toBe(50000);
+    });
+
+    test("returns null for empty or invalid input", () => {
+        expect(parseOptionalClamped("", 0, 100)).toBeNull();
+        expect(parseOptionalClamped("   ", 0, 100)).toBeNull();
+        expect(parseOptionalClamped("abc", 0, 100)).toBeNull();
+        expect(parseOptionalClamped("Infinity", 0, 100)).toBeNull();
     });
 });
 

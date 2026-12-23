@@ -173,10 +173,6 @@ select:disabled {
 .channel__header h2 {
     margin: 0;
     font-size: 1.1rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
 }
 
 .channel__table {
@@ -257,6 +253,11 @@ input[type="range"] {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+}
+
+.scope-measurements {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .waveform {

@@ -19,8 +19,8 @@ function getAudioContextConstructor(): AudioContextConstructor | undefined {
     return w.AudioContext ?? w.webkitAudioContext;
 }
 
-function getContextState(context: AudioContext): AudioContextState {
-    return context.state;
+function isRunning(context: AudioContext): boolean {
+    return context.state === 'running';
 }
 
 const noticesElement = requireElement<HTMLElement>('notices');
@@ -117,13 +117,13 @@ function handleStateChange(): void {
         return;
     }
     updateStatus();
-    if (audioContext.state === 'suspended') {
-        if (!pausedByUser) {
+    if (audioContext.state !== 'running') {
+        if (audioContext.state === 'suspended' && !pausedByUser) {
             showNotice('warning', 'Audio playback was suspended by the browser. Press "Resume" to continue.', 'audio-suspended');
         }
         pauseButton.textContent = 'Resume';
         pauseButton.setAttribute('aria-pressed', 'true');
-    } else if (audioContext.state === 'running') {
+    } else {
         clearNotice('audio-suspended');
         clearNotice('audio-blocked');
         pauseButton.textContent = 'Pause';
@@ -197,7 +197,7 @@ async function togglePause(): Promise<void> {
     } catch (error) {
         showIssue(classifyAudioError(error));
     }
-    if (getContextState(audioContext) === 'running') {
+    if (isRunning(audioContext)) {
         clearNotice('audio-suspended');
         pauseButton.textContent = 'Pause';
         pauseButton.setAttribute('aria-pressed', 'false');

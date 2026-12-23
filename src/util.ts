@@ -17,6 +17,22 @@ export function parseClamped(value: string, min: number, max: number, fallback: 
     return clamp(parsed, min, max);
 }
 
+/**
+ * Parses a numeric input value and clamps it to [min, max].
+ * Returns `null` when the input is empty or not a finite number, so live
+ * input handlers can leave partial values alone while the user is typing.
+ */
+export function parseOptionalClamped(value: string, min: number, max: number): number | null {
+    if (value.trim() === "") {
+        return null;
+    }
+    const parsed = Number.parseFloat(value);
+    if (!Number.isFinite(parsed)) {
+        return null;
+    }
+    return clamp(parsed, min, max);
+}
+
 export function formatGainPercent(gain: number): string {
     return `${Math.round(gain * 100)}%`;
 }

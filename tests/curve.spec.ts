@@ -42,6 +42,16 @@ describe("computeCurve", () => {
         expect(buffer[10]).toBeCloseTo(1, 5);
     });
 
+    test("produces finite values for NaN percentages", () => {
+        const curve = computeCurve(Number.NaN, Number.NaN);
+
+        for (const value of curve) {
+            expect(Number.isFinite(value)).toBe(true);
+            expect(value).toBeGreaterThanOrEqual(-1);
+            expect(value).toBeLessThanOrEqual(1);
+        }
+    });
+
     test("increasing slope steepens a sine-like transition", () => {
         const gentle = computeCurve(25, 50);
         const steep = computeCurve(75, 50);

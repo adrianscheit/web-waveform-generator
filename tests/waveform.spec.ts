@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import {
     findTriggerOffset,
     findTriggeredWindowStart,
+    formatFrequency,
     formatTimeMs,
     getVisibleSamples,
+    measureWaveform,
     MAX_ZOOM,
     MIN_ZOOM,
 } from "../src/waveform";
@@ -84,5 +86,68 @@ describe("formatTimeMs", () => {
         expect(formatTimeMs(0.42)).toBe("0.42 ms");
         expect(formatTimeMs(10.67)).toBe("10.7 ms");
         expect(formatTimeMs(123.4)).toBe("123 ms");
+    });
+});
+
+describe("measureWaveform", () => {
+    test("reports zero amplitudes and no frequency for silence", () => {
+        const measurements = measureWaveform(new Uint8Array(64).fill(128), 0, 64, 48000);
+
+        expect(measurements.rms).toBe(0);
+        expect(measurements.peakToPeak).toBe(0);
+        expect(measurements.frequencyHz).toBeNull();
+    });
+
+    test("estimates the frequency and amplitude of a sine wave", () => {
+        const sampleRate = 40000;
+        const frequency = 1000; // 40 samples per period
+        const data = new Uint8Array(400);
+        for (let i = 0; i < data.length; ++i) {
+            const value = Math.sin((2 * Math.PI * frequency * i) / sampleRate);
+            data[i] = Math.round(128 + 127 * value);
+        }
+
+        const measurements = measureWaveform(data, 0, data.length, sampleRate);
+
+        expect(measurements.frequencyHz).toBeCloseTo(frequency, 0);
+        expect(measurements.peakToPeak).toBeCloseTo(254 / 255, 1);
+        expect(measurements.rms).toBeGreaterThan(0.6);
+        expect(measurements.rms).toBeLessThan(0.8);
+    });
+
+    test("handles empty and out-of-range windows", () => {
+        const data = new Uint8Array([128, 200, 128]);
+
+        expect(measureWaveform(data, 0, 0, 48000)).toEqual({ rms: 0, peakToPeak: 0, frequencyHz: null });
+        expect(measureWaveform(new Uint8Array([]), 0, 10, 48000)).toEqual({
+            rms: 0,
+            peakToPeak: 0,
+            frequencyHz: null,
+        });
+        expect(measureWaveform(data, 999, 10, 48000).peakToPeak).toBe(0);
+    });
+
+    test("returns null frequency when fewer than two crossings fit", () => {
+        const data = new Uint8Array([128, 127, 128, 200, 128]);
+
+        expect(measureWaveform(data, 0, data.length, 48000).frequencyHz).toBeNull();
+    });
+});
+
+describe("formatFrequency", () => {
+    test("formats hertz and kilohertz values", () => {
+        expect(formatFrequency(432)).toBe("432 Hz");
+        expect(formatFrequency(999.4)).toBe("999 Hz");
+        expect(formatFrequency(1000)).toBe("1 kHz");
+        expect(formatFrequency(1500)).toBe("1.5 kHz");
+        expect(formatFrequency(12000)).toBe("12 kHz");
+        expect(formatFrequency(12345)).toBe("12.3 kHz");
+    });
+
+    test("returns a dash for missing or invalid frequencies", () => {
+        expect(formatFrequency(null)).toBe("—");
+        expect(formatFrequency(0)).toBe("—");
+        expect(formatFrequency(-5)).toBe("—");
+        expect(formatFrequency(Number.NaN)).toBe("—");
     });
 });

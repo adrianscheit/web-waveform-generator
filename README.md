@@ -13,6 +13,7 @@ shaper slope/shift, gain) and watch the result on a live oscilloscope.
 - Per-generator frequency and gain controls, plus a per-channel gain control
 - Oscilloscope per output channel, redrawn when generator settings change (triggered for a stable display)
 - Time axis (`x = t`, in ms) with grid and per-channel time zoom for inspecting different frequencies
+- Live measurement readout per oscilloscope: estimated frequency and peak-to-peak amplitude of the visible trace
 - Output limiter to prevent clipping and excessive volume
 - Add/remove generators at any time
 - Audio starts only after an explicit user action (browser autoplay-policy friendly)
@@ -65,6 +66,7 @@ src/
   generator.ts         oscillator + wave shaper + gain UI/audio graph
   wave-shaper-curve.ts canvas rendering of the wave shaper transfer curve
   curve.ts             pure wave shaper curve math
+  waveform.ts          pure oscilloscope trigger and measurement helpers
   util.ts              small shared helpers (clamp, parsing, formatting)
 pages/
   index.html           static page with CSP / security meta tags
@@ -76,7 +78,8 @@ tests/
 ### Testing
 
 Unit tests live in `tests/*.spec.ts` and run with the built-in Bun test runner. They cover
-the pure wave shaper math, audio error classification/messages and shared utility helpers.
+the pure wave shaper math, oscilloscope trigger and measurement helpers, audio error
+classification/messages and shared utility helpers.
 Keep new logic in pure functions where possible so it is easy to test without a browser.
 
 ### Deployment

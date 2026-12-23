@@ -1,4 +1,4 @@
-import { formatGainPercent, parseClamped } from "./util";
+import { formatGainPercent, parseClamped, parseOptionalClamped } from "./util";
 import { WaveShaperCurve } from "./wave-shaper-curve";
 
 const OSCILLATOR_TYPES: readonly OscillatorType[] = ['sine', 'square', 'sawtooth', 'triangle'];
@@ -25,7 +25,9 @@ export class Generator {
         this.tr.appendChild(document.createElement('td')).appendChild(this.createTypeSelect());
         this.tr.appendChild(document.createElement('td')).appendChild(this.createFrequencyInput());
         this.tr.appendChild(document.createElement('td')).appendChild(this.createWaveShaperInput());
-        this.tr.appendChild(document.createElement('td')).appendChild(Generator.createGainInput(this.gain, () => this.notifyChange()));
+        this.tr.appendChild(document.createElement('td')).appendChild(
+            Generator.createGainInput(this.gain, () => this.notifyChange(), 'Generator gain'),
+        );
         this.tr.appendChild(document.createElement('td')).appendChild(this.createRemoveButton());
 
         this.oscillator.connect(this.waveShaper);
@@ -87,18 +89,22 @@ export class Generator {
         input.step = '1';
         input.value = String(DEFAULT_FREQUENCY);
         input.setAttribute('aria-label', 'Frequency in Hz');
-        const update = () => {
-            const frequency = parseClamped(input.value, MIN_FREQUENCY, MAX_FREQUENCY, DEFAULT_FREQUENCY);
+        const update = (frequency: number) => {
             this.oscillator.frequency.value = frequency;
-            input.value = String(frequency);
-        };
-        const handleChange = () => {
-            update();
             this.notifyChange();
         };
-        input.addEventListener('input', handleChange);
-        input.addEventListener('change', handleChange);
-        update();
+        input.addEventListener('input', () => {
+            const frequency = parseOptionalClamped(input.value, MIN_FREQUENCY, MAX_FREQUENCY);
+            if (frequency !== null) {
+                update(frequency);
+            }
+        });
+        input.addEventListener('change', () => {
+            const frequency = parseClamped(input.value, MIN_FREQUENCY, MAX_FREQUENCY, DEFAULT_FREQUENCY);
+            input.value = String(frequency);
+            update(frequency);
+        });
+        update(DEFAULT_FREQUENCY);
 
         const label = document.createElement('label');
         label.appendChild(input);
@@ -173,19 +179,23 @@ export class Generator {
         input.value = '50';
         input.defaultValue = '50';
         input.setAttribute('aria-label', `${labelText} percentage`);
-        const handleChange = () => {
+        input.addEventListener('input', () => {
+            const value = parseOptionalClamped(input.value, 0, 100);
+            if (value !== null) {
+                update(value);
+            }
+        });
+        input.addEventListener('change', () => {
             const value = parseClamped(input.value, 0, 100, 50);
             input.value = String(value);
             update(value);
-        };
-        input.addEventListener('input', handleChange);
-        input.addEventListener('change', handleChange);
+        });
         label.appendChild(document.createTextNode('%'));
         container.appendChild(label);
         return input;
     }
 
-    static createGainInput(gain: GainNode, onChange?: () => void): HTMLLabelElement {
+    static createGainInput(gain: GainNode, onChange?: () => void, labelText = 'Gain'): HTMLLabelElement {
         const text = document.createTextNode('');
         const input = document.createElement('input');
         input.type = 'range';
@@ -193,7 +203,7 @@ export class Generator {
         input.max = '3';
         input.step = '0.05';
         input.value = '0.5';
-        input.setAttribute('aria-label', 'Gain');
+        input.setAttribute('aria-label', labelText);
         const update = () => {
             const value = parseClamped(input.value, 0, 3, 0.5);
             gain.gain.value = value;
