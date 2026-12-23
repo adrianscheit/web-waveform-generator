@@ -1,4 +1,5 @@
 import { Generator } from "./generator";
+import { findTriggerOffset } from "./waveform";
 
 export class Channel {
     static readonly fftSize: number = 512;
@@ -10,6 +11,7 @@ export class Channel {
     readonly gain: GainNode;
     readonly element: HTMLElement = document.createElement('section');
     readonly canvasContext: CanvasRenderingContext2D;
+    private drawRequestId: number | null = null;
 
     constructor(audioContext: AudioContext, index: number) {
         this.analyser = audioContext.createAnalyser();
@@ -24,7 +26,7 @@ export class Channel {
         header.className = 'channel__header';
         const heading = header.appendChild(document.createElement('h2'));
         heading.textContent = `Channel ${index}`;
-        heading.appendChild(Generator.createGainInput(this.gain));
+        heading.appendChild(Generator.createGainInput(this.gain, () => this.scheduleDraw()));
 
         const table = this.element.appendChild(document.createElement('table'));
         table.className = 'channel__table';
@@ -42,9 +44,10 @@ export class Channel {
         button.className = 'button';
         button.textContent = 'Add generator';
         button.addEventListener('click', () => {
-            const generator = new Generator(audioContext);
+            const generator = new Generator(audioContext, () => this.scheduleDraw());
             tbody.appendChild(generator.tr);
             generator.gain.connect(this.analyser);
+            this.scheduleDraw();
         });
 
         const canvas = this.element.appendChild(document.createElement('canvas'));
@@ -63,6 +66,20 @@ export class Channel {
         this.canvasContext.lineWidth = 2;
     }
 
+    /**
+     * Coalesces multiple changes into a single redraw on the next animation
+     * frame so the audio graph has a moment to reflect the latest parameters.
+     */
+    private scheduleDraw(): void {
+        if (this.drawRequestId !== null) {
+            return;
+        }
+        this.drawRequestId = requestAnimationFrame(() => {
+            this.drawRequestId = null;
+            this.drawAnalyser();
+        });
+    }
+
     drawAnalyser(): void {
         const data = this.analyserData;
         this.analyser.getByteTimeDomainData(data);
@@ -71,9 +88,11 @@ export class Channel {
         this.canvasContext.fillRect(0, 0, width, height);
         this.canvasContext.beginPath();
         const step = width / data.length;
+        const triggerOffset = findTriggerOffset(data);
         for (let i = 0; i < data.length; ++i) {
+            const sample = data[(triggerOffset + i) % data.length];
             const x = i * step;
-            const y = (data[i] / 255) * height;
+            const y = (sample / 255) * height;
             if (i === 0) {
                 this.canvasContext.moveTo(x, y);
             } else {

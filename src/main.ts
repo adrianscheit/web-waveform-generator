@@ -32,7 +32,6 @@ const pauseButton = requireElement<HTMLButtonElement>('pause');
 let audioContext: AudioContext | null = null;
 let channels: Channels | null = null;
 let pausedByUser = false;
-let animationFrameId: number | null = null;
 
 function findNotice(code: string): HTMLElement | null {
     for (const child of Array.from(noticesElement.children)) {
@@ -109,20 +108,8 @@ async function checkAudioOutputDevices(): Promise<void> {
     }
 }
 
-function drawFrame(): void {
-    if (channels) {
-        for (const channel of channels.channels) {
-            channel.drawAnalyser();
-        }
-    }
-    animationFrameId = requestAnimationFrame(drawFrame);
-}
-
-function stopDrawing(): void {
-    if (animationFrameId !== null) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
-    }
+function drawChannels(): void {
+    channels?.channels.forEach((channel) => channel.drawAnalyser());
 }
 
 function handleStateChange(): void {
@@ -181,7 +168,7 @@ async function startAudio(): Promise<void> {
         pauseButton.setAttribute('aria-pressed', 'false');
         updateStatus();
         void checkAudioOutputDevices();
-        drawFrame();
+        drawChannels();
     } catch (error) {
         audioContext?.removeEventListener('statechange', handleStateChange);
         void audioContext?.close().catch(() => undefined);
@@ -239,15 +226,14 @@ navigator.mediaDevices?.addEventListener?.('devicechange', () => {
 void checkAudioOutputDevices();
 
 window.addEventListener('pagehide', (event) => {
-    stopDrawing();
     if (!event.persisted && audioContext) {
         void audioContext.close();
     }
 });
 
 window.addEventListener('pageshow', (event) => {
-    if (event.persisted && channels && animationFrameId === null) {
-        drawFrame();
+    if (event.persisted) {
+        drawChannels();
     }
 });
 

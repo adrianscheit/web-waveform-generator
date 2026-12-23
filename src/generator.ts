@@ -12,8 +12,10 @@ export class Generator {
     readonly waveShaperCurve: WaveShaperCurve = new WaveShaperCurve();
     readonly gain: GainNode;
     readonly tr: HTMLTableRowElement;
+    private readonly onChange: (() => void) | undefined;
 
-    constructor(audioContext: AudioContext) {
+    constructor(audioContext: AudioContext, onChange?: () => void) {
+        this.onChange = onChange;
         this.oscillator = audioContext.createOscillator();
         this.waveShaper = audioContext.createWaveShaper();
         this.waveShaper.curve = this.waveShaperCurve.curve;
@@ -23,7 +25,7 @@ export class Generator {
         this.tr.appendChild(document.createElement('td')).appendChild(this.createTypeSelect());
         this.tr.appendChild(document.createElement('td')).appendChild(this.createFrequencyInput());
         this.tr.appendChild(document.createElement('td')).appendChild(this.createWaveShaperInput());
-        this.tr.appendChild(document.createElement('td')).appendChild(Generator.createGainInput(this.gain));
+        this.tr.appendChild(document.createElement('td')).appendChild(Generator.createGainInput(this.gain, () => this.notifyChange()));
         this.tr.appendChild(document.createElement('td')).appendChild(this.createRemoveButton());
 
         this.oscillator.connect(this.waveShaper);
@@ -41,6 +43,11 @@ export class Generator {
         this.waveShaper.disconnect();
         this.gain.disconnect();
         this.tr.remove();
+        this.notifyChange();
+    }
+
+    private notifyChange(): void {
+        this.onChange?.();
     }
 
     private createRemoveButton(): HTMLButtonElement {
@@ -64,7 +71,10 @@ export class Generator {
         const update = () => {
             this.oscillator.type = select.value as OscillatorType;
         };
-        select.addEventListener('change', update);
+        select.addEventListener('change', () => {
+            update();
+            this.notifyChange();
+        });
         update();
         return select;
     }
@@ -82,8 +92,12 @@ export class Generator {
             this.oscillator.frequency.value = frequency;
             input.value = String(frequency);
         };
-        input.addEventListener('input', update);
-        input.addEventListener('change', update);
+        const handleChange = () => {
+            update();
+            this.notifyChange();
+        };
+        input.addEventListener('input', handleChange);
+        input.addEventListener('change', handleChange);
         update();
 
         const label = document.createElement('label');
@@ -100,10 +114,12 @@ export class Generator {
         const slopeInput = this.addPercentageInput(form, 'Slope', (value) => {
             this.waveShaperCurve.setSlope(value);
             this.syncWaveShaperCurve();
+            this.notifyChange();
         });
         const shiftInput = this.addPercentageInput(form, 'Shift (PWM)', (value) => {
             this.waveShaperCurve.setShift(value);
             this.syncWaveShaperCurve();
+            this.notifyChange();
         });
 
         const reset = document.createElement('button');
@@ -117,6 +133,7 @@ export class Generator {
             this.waveShaperCurve.setSlope(50);
             this.waveShaperCurve.setShift(50);
             this.syncWaveShaperCurve();
+            this.notifyChange();
         });
 
         form.appendChild(this.waveShaperCurve.canvas);
@@ -158,7 +175,7 @@ export class Generator {
         return input;
     }
 
-    static createGainInput(gain: GainNode): HTMLLabelElement {
+    static createGainInput(gain: GainNode, onChange?: () => void): HTMLLabelElement {
         const text = document.createTextNode('');
         const input = document.createElement('input');
         input.type = 'range';
@@ -172,8 +189,12 @@ export class Generator {
             gain.gain.value = value;
             text.nodeValue = formatGainPercent(value);
         };
-        input.addEventListener('input', update);
-        input.addEventListener('change', update);
+        const handleInput = () => {
+            update();
+            onChange?.();
+        };
+        input.addEventListener('input', handleInput);
+        input.addEventListener('change', handleInput);
         update();
 
         const label = document.createElement('label');

@@ -11,7 +11,7 @@ shaper slope/shift, gain) and watch the result on a live oscilloscope.
 - Web Audio API oscillator with `sine`, `square`, `sawtooth` and `triangle` waveforms
 - Wave shaper with adjustable slope and shift (PWM-style) and a live transfer curve preview
 - Per-generator frequency and gain controls, plus a per-channel gain control
-- Live oscilloscope per output channel
+- Oscilloscope per output channel, redrawn when generator settings change (triggered for a stable display)
 - Output limiter to prevent clipping and excessive volume
 - Add/remove generators at any time
 - Audio starts only after an explicit user action (browser autoplay-policy friendly)

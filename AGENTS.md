@@ -36,6 +36,7 @@ bun run check      # typecheck + test + build (run before finishing any change)
 - `src/channel.ts` — per-channel gain, generator table and oscilloscope canvas.
 - `src/generator.ts` — oscillator → wave shaper → gain graph and row UI.
 - `src/wave-shaper-curve.ts` — draws the curve; math lives in `src/curve.ts`.
+- `src/waveform.ts` — pure oscilloscope trigger helper for a stable trace.
 - `src/audio-errors.ts` — classifies Web Audio errors into issue kinds and user messages.
 - `src/util.ts` — shared pure helpers (`clamp`, `parseClamped`, `formatGainPercent`).
 - `pages/index.html`, `pages/styles.css` — static shell and styles.
@@ -63,6 +64,13 @@ autoplay), missing audio output device, and unknown errors. Route errors through
 - No `eval`, `new Function` or remote scripts/styles/fonts.
 - Load generated JS from `pages/index.js` and CSS from `pages/styles.css`.
 - Keep the bundle free of eval-like constructs (Bun's production build is fine).
+
+### Oscilloscope rendering
+
+The oscilloscope is event-driven, not a continuous animation loop. A channel redraws only when
+one of its generators or the channel gain changes (see `Channel.scheduleDraw`). Do not reintroduce
+a `requestAnimationFrame`/`setInterval` redraw loop; the trace should stay still between changes.
+Keep the rising-edge trigger (`findTriggerOffset`) so snapshots are phase-stable.
 
 ### Web Audio gotchas
 
