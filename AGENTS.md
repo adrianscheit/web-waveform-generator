@@ -70,7 +70,9 @@ autoplay), missing audio output device, and unknown errors. Route errors through
 The oscilloscope is event-driven, not a continuous animation loop. A channel redraws only when
 one of its generators or the channel gain changes (see `Channel.scheduleDraw`). Do not reintroduce
 a `requestAnimationFrame`/`setInterval` redraw loop; the trace should stay still between changes.
-Keep the rising-edge trigger (`findTriggerOffset`) so snapshots are phase-stable.
+Keep the rising-edge trigger (`findTriggerOffset`) so snapshots are phase-stable. The oscilloscope
+canvas includes a full-width time axis in milliseconds, a grid, and a per-channel zoom control
+(`getVisibleSamples` / `zoom`); zoom changes only the displayed sample window, not audio.
 
 ### Web Audio gotchas
 
