@@ -1,7 +1,7 @@
 import { Generator } from "./generator";
 import {
     DEFAULT_ZOOM,
-    findTriggerOffset,
+    findTriggeredWindowStart,
     formatTimeMs,
     getVisibleSamples,
     MAX_ZOOM,
@@ -25,6 +25,7 @@ export class Channel {
     private readonly sampleRate: number;
     private zoom: number = DEFAULT_ZOOM;
     private drawRequestId: number | null = null;
+    private settleDrawTimerId: number | null = null;
 
     constructor(audioContext: AudioContext, index: number) {
         this.sampleRate = audioContext.sampleRate;
@@ -132,15 +133,25 @@ export class Channel {
     /**
      * Coalesces multiple changes into a single redraw on the next animation
      * frame so the audio graph has a moment to reflect the latest parameters.
+     * A single follow-up redraw after the analyser window duration picks up
+     * audio the audio thread had not rendered yet when the immediate redraw
+     * ran (e.g. right after a generator is connected).
      */
     private scheduleDraw(): void {
-        if (this.drawRequestId !== null) {
-            return;
+        if (this.drawRequestId === null) {
+            this.drawRequestId = requestAnimationFrame(() => {
+                this.drawRequestId = null;
+                this.drawAnalyser();
+            });
         }
-        this.drawRequestId = requestAnimationFrame(() => {
-            this.drawRequestId = null;
+        if (this.settleDrawTimerId !== null) {
+            window.clearTimeout(this.settleDrawTimerId);
+        }
+        const settleDelayMs = Math.ceil((Channel.fftSize / this.sampleRate) * 1000) + 50;
+        this.settleDrawTimerId = window.setTimeout(() => {
+            this.settleDrawTimerId = null;
             this.drawAnalyser();
-        });
+        }, settleDelayMs);
     }
 
     drawAnalyser(): void {
@@ -175,10 +186,10 @@ export class Channel {
         context.strokeStyle = '#38bdf8';
         context.lineWidth = 2;
         context.beginPath();
-        const triggerOffset = findTriggerOffset(data);
+        const windowStart = findTriggeredWindowStart(data, sampleCount);
         const step = width / sampleCount;
         for (let i = 0; i < sampleCount; ++i) {
-            const sample = data[(triggerOffset + i) % data.length];
+            const sample = data[windowStart + i];
             const x = i * step;
             const y = (sample / 255) * height;
             if (i === 0) {

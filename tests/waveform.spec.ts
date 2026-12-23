@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { findTriggerOffset, formatTimeMs, getVisibleSamples, MAX_ZOOM, MIN_ZOOM } from "../src/waveform";
+import {
+    findTriggerOffset,
+    findTriggeredWindowStart,
+    formatTimeMs,
+    getVisibleSamples,
+    MAX_ZOOM,
+    MIN_ZOOM,
+} from "../src/waveform";
 
 describe("findTriggerOffset", () => {
     test("finds the first rising crossing of the midpoint", () => {
@@ -17,6 +24,42 @@ describe("findTriggerOffset", () => {
 
     test("handles empty data", () => {
         expect(findTriggerOffset(new Uint8Array([]))).toBe(0);
+    });
+});
+
+describe("findTriggeredWindowStart", () => {
+    test("starts on the first rising crossing when a full window fits after it", () => {
+        const data = new Uint8Array([128, 127, 128, 200, 128, 127, 128, 200]);
+
+        expect(findTriggeredWindowStart(data, 4)).toBe(2);
+    });
+
+    test("skips crossings that would make the window overflow the buffer", () => {
+        const data = new Uint8Array([128, 128, 128, 127, 128, 200, 128, 128]);
+        // The first rising edge is at index 4, but only 4 samples remain, so a
+        // 6-sample window cannot start there.
+        expect(findTriggeredWindowStart(data, 6)).toBe(2);
+    });
+
+    test("shows the untriggered buffer when the window is the whole buffer", () => {
+        const data = new Uint8Array([128, 127, 128, 200]);
+
+        expect(findTriggeredWindowStart(data, 4)).toBe(0);
+    });
+
+    test("never selects a window that extends past the end of the buffer", () => {
+        const data = new Uint8Array([128, 127, 128, 200, 128, 127, 128, 200]);
+
+        for (const sampleCount of [1, 2, 3, 4, 5, 8, 16]) {
+            const start = findTriggeredWindowStart(data, sampleCount);
+            const windowSize = Math.min(sampleCount, data.length);
+            expect(start).toBeGreaterThanOrEqual(0);
+            expect(start + windowSize).toBeLessThanOrEqual(data.length);
+        }
+    });
+
+    test("handles empty data", () => {
+        expect(findTriggeredWindowStart(new Uint8Array([]), 4)).toBe(0);
     });
 });
 

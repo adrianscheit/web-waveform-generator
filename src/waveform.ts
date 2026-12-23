@@ -26,16 +26,38 @@ export function formatTimeMs(ms: number): string {
     return `${ms.toFixed(2)} ms`;
 }
 
+function findRisingEdge(data: Uint8Array, endIndex: number): number {
+    for (let i = 1; i < endIndex; ++i) {
+        if (data[i - 1] < MIDPOINT && data[i] >= MIDPOINT) {
+            return i;
+        }
+    }
+    return 0;
+}
+
 /**
  * Finds the first rising-edge crossing of the waveform midpoint so the
  * oscilloscope trace can start at a consistent phase between redraws.
  * Returns 0 when no rising edge is found (e.g. silence).
  */
 export function findTriggerOffset(data: Uint8Array): number {
-    for (let i = 1; i < data.length; ++i) {
-        if (data[i - 1] < MIDPOINT && data[i] >= MIDPOINT) {
-            return i;
-        }
+    return findRisingEdge(data, data.length);
+}
+
+/**
+ * Returns the start index of a `sampleCount`-sample window inside `data` so
+ * the trace never wraps past the end of the analyser buffer. The window starts
+ * on the first rising-edge crossing that leaves enough samples after it, and
+ * falls back to the most recent window (or 0) when no crossing fits. Wrapping
+ * back to index 0 would jump backwards in time and draw a vertical break in
+ * the waveform.
+ */
+export function findTriggeredWindowStart(data: Uint8Array, sampleCount: number): number {
+    const windowSize = Math.min(Math.max(1, Math.round(sampleCount)), data.length);
+    const lastStart = data.length - windowSize;
+    if (lastStart <= 0) {
+        return 0;
     }
-    return 0;
+    const offset = findRisingEdge(data, lastStart + 1);
+    return offset > 0 ? offset : lastStart;
 }
