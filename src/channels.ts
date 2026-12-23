@@ -8,10 +8,11 @@ export class Channels {
     constructor(audioContext: AudioContext) {
         const channelCount = audioContext.destination.channelCount;
         this.channelMerger = audioContext.createChannelMerger(channelCount);
-        this.channels = Array(channelCount).fill(undefined).map((_, index) => new Channel(audioContext, index));
+        this.channels = Array.from({ length: channelCount }, (_, index) => new Channel(audioContext, index));
         for (let i = 0; i < channelCount; ++i) {
-            this.channels[i].gain.connect(this.channelMerger, 0, i)
-            this.element.appendChild(this.channels[i].element);
+            const channel = this.channels[i];
+            channel.gain.connect(this.channelMerger, 0, i);
+            this.element.appendChild(channel.element);
         }
         this.channelMerger.connect(audioContext.destination);
     }

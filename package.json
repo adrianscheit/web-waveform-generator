@@ -1,16 +1,21 @@
 {
-  "name": "web-wafeform-generator",
-  "version": "0.0.1",
+  "name": "web-waveform-generator",
+  "version": "0.1.0",
   "description": "WEB Waveform Generator",
-  "main": "index.js",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
   "scripts": {
-    "build": "webpack"
+    "build": "bun build src/main.ts --outfile pages/index.js --target browser --minify",
+    "dev": "bun build src/main.ts --outfile pages/index.js --target browser --sourcemap=inline --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "check": "bun run typecheck && bun test && bun run build"
   },
-  "author": "",
+  "author": "Adrian Scheit",
   "license": "UNLICENSED",
   "devDependencies": {
-    "ts-loader": "9",
-    "typescript": "5",
-    "webpack-cli": "6"
+    "@types/bun": "latest",
+    "typescript": "^7.1.2"
   }
 }

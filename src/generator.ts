@@ -1,14 +1,20 @@
+import { formatGainPercent, parseClamped } from "./util";
 import { WaveShaperCurve } from "./wave-shaper-curve";
 
+const OSCILLATOR_TYPES: readonly OscillatorType[] = ['sine', 'square', 'sawtooth', 'triangle'];
+const DEFAULT_FREQUENCY = 432;
+const MIN_FREQUENCY = 1;
+const MAX_FREQUENCY = 50000;
+
 export class Generator {
-    readonly oscilator: OscillatorNode;
+    readonly oscillator: OscillatorNode;
     readonly waveShaper: WaveShaperNode;
     readonly waveShaperCurve: WaveShaperCurve = new WaveShaperCurve();
     readonly gain: GainNode;
     readonly tr: HTMLTableRowElement;
 
     constructor(audioContext: AudioContext) {
-        this.oscilator = audioContext.createOscillator();
+        this.oscillator = audioContext.createOscillator();
         this.waveShaper = audioContext.createWaveShaper();
         this.waveShaper.curve = this.waveShaperCurve.curve;
         this.gain = audioContext.createGain();
@@ -18,73 +24,123 @@ export class Generator {
         this.tr.appendChild(document.createElement('td')).appendChild(this.createFrequencyInput());
         this.tr.appendChild(document.createElement('td')).appendChild(this.createWaveShaperInput());
         this.tr.appendChild(document.createElement('td')).appendChild(Generator.createGainInput(this.gain));
+        this.tr.appendChild(document.createElement('td')).appendChild(this.createRemoveButton());
 
-        this.oscilator.connect(this.waveShaper);
+        this.oscillator.connect(this.waveShaper);
         this.waveShaper.connect(this.gain);
+        this.oscillator.start();
+    }
 
-        this.oscilator.start();
-        console.log(this);
+    dispose(): void {
+        try {
+            this.oscillator.stop();
+        } catch {
+            // Oscillator may already be stopped.
+        }
+        this.oscillator.disconnect();
+        this.waveShaper.disconnect();
+        this.gain.disconnect();
+        this.tr.remove();
+    }
+
+    private createRemoveButton(): HTMLButtonElement {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button button--small';
+        button.textContent = 'Remove';
+        button.addEventListener('click', () => this.dispose());
+        return button;
     }
 
     private createTypeSelect(): HTMLSelectElement {
         const select = document.createElement('select');
-        select.appendChild(document.createElement('option')).appendChild(document.createTextNode('sine'));
-        select.appendChild(document.createElement('option')).appendChild(document.createTextNode('square'));
-        select.appendChild(document.createElement('option')).appendChild(document.createTextNode('sawtooth'));
-        select.appendChild(document.createElement('option')).appendChild(document.createTextNode('triangle'));
-        const change = () => {
-            this.oscilator.type = select.value as any;
+        select.setAttribute('aria-label', 'Waveform type');
+        for (const type of OSCILLATOR_TYPES) {
+            const option = document.createElement('option');
+            option.value = type;
+            option.textContent = type;
+            select.appendChild(option);
+        }
+        const update = () => {
+            this.oscillator.type = select.value as OscillatorType;
         };
-        select.addEventListener('change', change);
-        change();
+        select.addEventListener('change', update);
+        update();
         return select;
     }
 
     private createFrequencyInput(): HTMLLabelElement {
         const input = document.createElement('input');
         input.type = 'number';
-        input.min = '1';
-        input.max = '50000';
+        input.min = String(MIN_FREQUENCY);
+        input.max = String(MAX_FREQUENCY);
         input.step = '1';
-        input.value = '432';
-        const change = () => {
-            this.oscilator.frequency.value = +input.value;
+        input.value = String(DEFAULT_FREQUENCY);
+        input.setAttribute('aria-label', 'Frequency in Hz');
+        const update = () => {
+            const frequency = parseClamped(input.value, MIN_FREQUENCY, MAX_FREQUENCY, DEFAULT_FREQUENCY);
+            this.oscillator.frequency.value = frequency;
+            input.value = String(frequency);
         };
-        input.addEventListener('change', () => change());
-        change();
+        input.addEventListener('input', update);
+        input.addEventListener('change', update);
+        update();
+
         const label = document.createElement('label');
         label.appendChild(input);
         label.appendChild(document.createTextNode('Hz'));
         return label;
     }
 
-    private createWaveShaperInput(): HTMLElement {
-        const div = document.createElement('form');
-        div.appendChild(Generator.createPercentageInput('Slope:', (value) => this.waveShaperCurve.setSlope(value)));
-        div.appendChild(Generator.createPercentageInput('Shift (PWM):', (value) => this.waveShaperCurve.setShift(value)));
-        const reset = div.appendChild(document.createElement('input'));
+    private createWaveShaperInput(): HTMLFormElement {
+        const form = document.createElement('form');
+        form.className = 'wave-shaper';
+        form.addEventListener('submit', (event) => event.preventDefault());
+
+        const slopeInput = this.addPercentageInput(form, 'Slope', (value) => this.waveShaperCurve.setSlope(value));
+        const shiftInput = this.addPercentageInput(form, 'Shift (PWM)', (value) => this.waveShaperCurve.setShift(value));
+
+        const reset = document.createElement('button');
         reset.type = 'reset';
-        div.addEventListener('reset', () => {
+        reset.className = 'button button--small';
+        reset.textContent = 'Reset';
+        form.appendChild(reset);
+        form.addEventListener('reset', () => {
+            slopeInput.value = '50';
+            shiftInput.value = '50';
             this.waveShaperCurve.setSlope(50);
             this.waveShaperCurve.setShift(50);
         });
-        div.appendChild(this.waveShaperCurve.canvas);
-        return div;
+
+        form.appendChild(this.waveShaperCurve.canvas);
+        return form;
     }
 
-    private static createPercentageInput(labelText: string, change: (value: number) => void): HTMLLabelElement {
+    private addPercentageInput(
+        container: HTMLElement,
+        labelText: string,
+        update: (value: number) => void,
+    ): HTMLInputElement {
         const label = document.createElement('label');
-        label.appendChild(document.createTextNode(labelText));
-        const percentInput = label.appendChild(document.createElement('input'));
-        percentInput.type = 'number';
-        percentInput.min = '0';
-        percentInput.max = '100';
-        percentInput.step = '1';
-        percentInput.value = '50';
-        percentInput.defaultValue = '50';
-        percentInput.addEventListener('change', () => change(+percentInput.value));
+        label.appendChild(document.createTextNode(`${labelText}: `));
+        const input = label.appendChild(document.createElement('input'));
+        input.type = 'number';
+        input.min = '0';
+        input.max = '100';
+        input.step = '1';
+        input.value = '50';
+        input.defaultValue = '50';
+        input.setAttribute('aria-label', `${labelText} percentage`);
+        const handleChange = () => {
+            const value = parseClamped(input.value, 0, 100, 50);
+            input.value = String(value);
+            update(value);
+        };
+        input.addEventListener('input', handleChange);
+        input.addEventListener('change', handleChange);
         label.appendChild(document.createTextNode('%'));
-        return label;
+        container.appendChild(label);
+        return input;
     }
 
     static createGainInput(gain: GainNode): HTMLLabelElement {
@@ -95,13 +151,18 @@ export class Generator {
         input.max = '3';
         input.step = '0.05';
         input.value = '0.5';
-        const change = () => {
-            gain.gain.value = +input.value;
-            text.nodeValue = `${Math.round(+input.value * 100)}%`;
+        input.setAttribute('aria-label', 'Gain');
+        const update = () => {
+            const value = parseClamped(input.value, 0, 3, 0.5);
+            gain.gain.value = value;
+            text.nodeValue = formatGainPercent(value);
         };
-        input.addEventListener('change', () => change());
-        change();
+        input.addEventListener('input', update);
+        input.addEventListener('change', update);
+        update();
+
         const label = document.createElement('label');
+        label.className = 'gain-control';
         label.appendChild(input);
         label.appendChild(text);
         return label;

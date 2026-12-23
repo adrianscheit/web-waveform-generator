@@ -1,2 +1,5 @@
-index.js
 node_modules/
+pages/index.js
+pages/index.js.map
+*.tsbuildinfo
+.DS_Store

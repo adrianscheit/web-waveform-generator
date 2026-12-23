@@ -2,52 +2,83 @@ import { Generator } from "./generator";
 
 export class Channel {
     static readonly fftSize: number = 512;
+    static readonly width: number = 512;
+    static readonly height: number = 256;
 
     readonly analyser: AnalyserNode;
-    private readonly analyserData = new Uint8Array(Channel.fftSize);
+    private readonly analyserData: Uint8Array<ArrayBuffer>;
     readonly gain: GainNode;
-    readonly element = document.createElement('section');
+    readonly element: HTMLElement = document.createElement('section');
     readonly canvasContext: CanvasRenderingContext2D;
 
     constructor(audioContext: AudioContext, index: number) {
         this.analyser = audioContext.createAnalyser();
         this.analyser.fftSize = Channel.fftSize;
+        this.analyserData = new Uint8Array(this.analyser.fftSize);
         this.gain = audioContext.createGain();
         this.analyser.connect(this.gain);
 
-        const h3 = this.element.appendChild(document.createElement('h3'));
-        h3.appendChild(document.createTextNode(`Channel ${index}`));
-        h3.appendChild(Generator.createGainInput(this.gain));
+        this.element.className = 'channel';
+
+        const header = this.element.appendChild(document.createElement('div'));
+        header.className = 'channel__header';
+        const heading = header.appendChild(document.createElement('h2'));
+        heading.textContent = `Channel ${index}`;
+        heading.appendChild(Generator.createGainInput(this.gain));
+
         const table = this.element.appendChild(document.createElement('table'));
-        const tr = table.appendChild(document.createElement('tr'));
-        tr.appendChild(document.createElement('th')).appendChild(document.createTextNode('Type'));
-        tr.appendChild(document.createElement('th')).appendChild(document.createTextNode('Frequency'));
-        tr.appendChild(document.createElement('th')).appendChild(document.createTextNode('Wave Shaper'));
-        tr.appendChild(document.createElement('th')).appendChild(document.createTextNode('Gain'));
+        table.className = 'channel__table';
+        const thead = table.appendChild(document.createElement('thead'));
+        const tr = thead.appendChild(document.createElement('tr'));
+        for (const title of ['Type', 'Frequency', 'Wave Shaper', 'Gain', 'Actions']) {
+            const th = tr.appendChild(document.createElement('th'));
+            th.scope = 'col';
+            th.textContent = title;
+        }
         const tbody = table.appendChild(document.createElement('tbody'));
+
         const button = this.element.appendChild(document.createElement('button'));
-        button.appendChild(document.createTextNode('Add'));
+        button.type = 'button';
+        button.className = 'button';
+        button.textContent = 'Add generator';
         button.addEventListener('click', () => {
-            const newGenerator = new Generator(audioContext);
-            tbody.appendChild(newGenerator.tr);
-            newGenerator.gain.connect(this.analyser);
+            const generator = new Generator(audioContext);
+            tbody.appendChild(generator.tr);
+            generator.gain.connect(this.analyser);
         });
+
         const canvas = this.element.appendChild(document.createElement('canvas'));
-        canvas.width = Channel.fftSize;
-        canvas.height = 256;
-        this.canvasContext = canvas.getContext('2d')!;
-        this.canvasContext.fillStyle = '#ddd';
-        this.canvasContext.strokeStyle = '#000';
+        canvas.className = 'waveform';
+        canvas.width = Channel.width;
+        canvas.height = Channel.height;
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', `Oscilloscope waveform for channel ${index}`);
+        const context = canvas.getContext('2d');
+        if (!context) {
+            throw new Error('Could not create a 2D canvas context for the oscilloscope.');
+        }
+        this.canvasContext = context;
+        this.canvasContext.fillStyle = '#0f172a';
+        this.canvasContext.strokeStyle = '#38bdf8';
+        this.canvasContext.lineWidth = 2;
     }
 
     drawAnalyser(): void {
-        const data = this.analyser.getByteTimeDomainData(this.analyserData);
+        const data = this.analyserData;
+        this.analyser.getByteTimeDomainData(data);
 
-        this.canvasContext.fillRect(0, 0, Channel.fftSize, 256);
+        const { width, height } = Channel;
+        this.canvasContext.fillRect(0, 0, width, height);
         this.canvasContext.beginPath();
-        this.canvasContext.moveTo(0, this.analyserData[0]);
-        for (let i = 1; i < this.analyserData.length; ++i) {
-            this.canvasContext.lineTo(i, 255.5 - this.analyserData[i]);
+        const step = width / data.length;
+        for (let i = 0; i < data.length; ++i) {
+            const x = i * step;
+            const y = (data[i] / 255) * height;
+            if (i === 0) {
+                this.canvasContext.moveTo(x, y);
+            } else {
+                this.canvasContext.lineTo(x, y);
+            }
         }
         this.canvasContext.stroke();
     }

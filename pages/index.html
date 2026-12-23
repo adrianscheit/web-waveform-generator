@@ -2,25 +2,42 @@
 <html lang="en">
 
 <head>
-    <title>WEB Waveform Generator</title>
     <meta charset="utf-8" />
-    <link rel="icon" href="data:;base64,iVBORw0KGgo=" />
-    <meta name="description" content="GitHub pages with Waveform generator tool" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Simple oscilloscope and waveform generator built with the Web Audio API." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="author" content="Adrian Scheit" />
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=" />
+    <link rel="stylesheet" href="styles.css" />
+    <title>Web Waveform Generator</title>
+    <script src="index.js" defer></script>
 </head>
 
 <body>
-    <p>
-        Notice:
-    <ul>
-        <li>This page does not use cookies</li>
-        <li>This page does not save any user data</li>
-        <li>This page is not any comercial page</li>
-    </ul>
-    </p>
-    <p id="info"></p>
-    <label><input id="pause" type="checkbox" checked />PAUSE</label>
-    <div id="channels"></div>
-    <script src="index.js"></script>
+    <main class="app">
+        <header class="app__header">
+            <h1>Web Waveform Generator</h1>
+            <p class="app__subtitle">Simple oscilloscope and tone generator built with the Web Audio API.</p>
+        </header>
+
+        <p class="privacy">
+            No cookies · No data stored · No tracking · Not a commercial page
+        </p>
+
+        <div id="notices" class="notices" aria-live="polite"></div>
+
+        <div class="toolbar">
+            <button id="start" class="button button--primary" type="button">Start audio</button>
+            <button id="pause" class="button" type="button" disabled aria-pressed="false">Pause</button>
+        </div>
+
+        <p id="info" class="status" role="status"></p>
+
+        <div id="channels" class="channels"></div>
+    </main>
 </body>
+
+</html>

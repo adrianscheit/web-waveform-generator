@@ -1,0 +1,35 @@
+import { describe, expect, test } from "bun:test";
+import { clamp, formatGainPercent, parseClamped } from "../src/util";
+
+describe("clamp", () => {
+    test("clamps values to the given range", () => {
+        expect(clamp(5, 0, 10)).toBe(5);
+        expect(clamp(-1, 0, 10)).toBe(0);
+        expect(clamp(42, 0, 10)).toBe(10);
+    });
+
+    test("returns the minimum for NaN", () => {
+        expect(clamp(Number.NaN, 1, 10)).toBe(1);
+    });
+});
+
+describe("parseClamped", () => {
+    test("parses and clamps numeric strings", () => {
+        expect(parseClamped("432", 1, 50000, 440)).toBe(432);
+        expect(parseClamped("0", 1, 50000, 440)).toBe(1);
+        expect(parseClamped("999999", 1, 50000, 440)).toBe(50000);
+    });
+
+    test("returns the fallback for invalid input", () => {
+        expect(parseClamped("", 1, 50000, 440)).toBe(440);
+        expect(parseClamped("abc", 1, 50000, 440)).toBe(440);
+    });
+});
+
+describe("formatGainPercent", () => {
+    test("formats a gain multiplier as a percentage", () => {
+        expect(formatGainPercent(0.5)).toBe("50%");
+        expect(formatGainPercent(1.25)).toBe("125%");
+        expect(formatGainPercent(0)).toBe("0%");
+    });
+});
