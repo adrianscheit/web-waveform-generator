@@ -57,7 +57,7 @@ export function audioIssueMessage(issue: AudioIssue): string {
         case 'unsupported':
             return 'This browser does not support the Web Audio API, so sound cannot be generated.';
         case 'blocked':
-            return 'Your browser blocked audio playback. Press "Start audio" again to allow it.';
+            return 'Your browser blocked audio playback. Adjust a control or toggle HOLD again to allow it.';
         case 'no-device':
             return 'No audio output device was found. Connect speakers or headphones and try again.';
         case 'unknown':

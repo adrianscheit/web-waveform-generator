@@ -38,7 +38,7 @@ describe("classifyAudioError", () => {
 describe("audioIssueMessage", () => {
     test("returns human-readable messages for every issue kind", () => {
         expect(audioIssueMessage({ kind: "unsupported" })).toContain("Web Audio API");
-        expect(audioIssueMessage({ kind: "blocked" })).toContain("Start audio");
+        expect(audioIssueMessage({ kind: "blocked" })).toContain("blocked audio");
         expect(audioIssueMessage({ kind: "no-device" })).toContain("No audio output device");
         expect(audioIssueMessage({ kind: "unknown" })).toContain("unknown reason");
         expect(audioIssueMessage({ kind: "unknown", detail: "boom" })).toContain("boom");

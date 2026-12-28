@@ -36,3 +36,11 @@ export function parseOptionalClamped(value: string, min: number, max: number): n
 export function formatGainPercent(gain: number): string {
     return `${Math.round(gain * 100)}%`;
 }
+
+/**
+ * Returns the audible gain for a generator. Held generators keep their
+ * settings in the UI but are muted.
+ */
+export function effectiveGain(gain: number, held: boolean): number {
+    return held ? 0 : gain;
+}

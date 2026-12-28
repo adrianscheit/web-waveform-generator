@@ -240,6 +240,28 @@ input[type="range"] {
     font-size: 0.85rem;
 }
 
+.hold-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.hold-control input[type="checkbox"] {
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.toolbar__hold {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    background: var(--panel);
+    font-weight: 600;
+}
+
 .scope-controls {
     display: flex;
     flex-wrap: wrap;

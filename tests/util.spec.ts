@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { clamp, formatGainPercent, parseClamped, parseOptionalClamped } from "../src/util";
+import { clamp, effectiveGain, formatGainPercent, parseClamped, parseOptionalClamped } from "../src/util";
 
 describe("clamp", () => {
     test("clamps values to the given range", () => {
@@ -46,5 +46,13 @@ describe("formatGainPercent", () => {
         expect(formatGainPercent(0.5)).toBe("50%");
         expect(formatGainPercent(1.25)).toBe("125%");
         expect(formatGainPercent(0)).toBe("0%");
+    });
+});
+
+describe("effectiveGain", () => {
+    test("mutes held generators and keeps the gain otherwise", () => {
+        expect(effectiveGain(0.75, false)).toBe(0.75);
+        expect(effectiveGain(0.75, true)).toBe(0);
+        expect(effectiveGain(0, false)).toBe(0);
     });
 });

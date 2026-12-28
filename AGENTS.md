@@ -12,6 +12,8 @@ is deployed to GitHub Pages.
 
 - **Runtime / package manager / bundler / test runner:** Bun (1.4+). Do not introduce Node/npm
   scripts or `package-lock.json`.
+- **Dependencies:** pin dev dependencies to exact versions in `package.json` (no `^`/`~`/`latest`)
+  and keep `bun.lock` in sync.
 - **Language:** TypeScript in strict mode (see `tsconfig.json`), `verbatimModuleSyntax` is on —
   use `import type` for type-only imports.
 - **Tests:** `bun test` with `tests/*.spec.ts`.
@@ -46,9 +48,19 @@ bun run check      # typecheck + test + build (run before finishing any change)
 
 ### Audio autoplay policy
 
-Never create or resume an `AudioContext` during page load. The context must be created/resumed
-inside a user gesture handler (`#start` click). If `state !== 'running'`, surface a notice
-instead of silently failing.
+Never create or resume an `AudioContext` during page load. The UI (channels, generators, scope)
+is rendered immediately, but the context is created/resumed lazily inside a user gesture handler
+(the first control interaction that makes a generator audible, e.g. unchecking a HOLD checkbox).
+If `state !== 'running'`, surface a notice instead of silently failing.
+
+### Instrument controls (HOLD)
+
+There are no Start/Pause/Resume buttons. Each `Generator` has a `HOLD` checkbox and the toolbar
+has a master `HOLD all` checkbox (`#hold`). HOLD keeps settings but mutes the generator (ramped
+gain). Master HOLD overrides every generator's own HOLD via `Generator.setExternalHold`. Channel 0
+is seeded with one sine generator that starts on HOLD. Audio nodes are attached/detached lazily
+(`Generator.attach/detach`, `Channel.attach/detach`, `Channels.attach/detach`) so the UI can
+exist before any `AudioContext`.
 
 ### User-facing audio notices
 

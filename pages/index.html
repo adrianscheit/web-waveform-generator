@@ -30,8 +30,11 @@
         <div id="notices" class="notices" aria-live="polite"></div>
 
         <div class="toolbar">
-            <button id="start" class="button button--primary" type="button">Start audio</button>
-            <button id="pause" class="button" type="button" disabled aria-pressed="false">Pause</button>
+            <label class="hold-control toolbar__hold">
+                <input id="hold" type="checkbox" />
+                HOLD all
+            </label>
+            <span class="hint">Uncheck a generator's HOLD or adjust a control to start audio output.</span>
         </div>
 
         <p id="info" class="status" role="status"></p>

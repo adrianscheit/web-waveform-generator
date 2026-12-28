@@ -3,7 +3,7 @@ import { Channels } from "./channels";
 
 type AudioContextConstructor = typeof AudioContext;
 
-const NOTICE_ROLES = { info: 'status', warning: 'status', error: 'alert' } as const;
+const NOTICE_ROLES = { info: "status", warning: "status", error: "alert" } as const;
 type NoticeKind = keyof typeof NOTICE_ROLES;
 
 function requireElement<T extends HTMLElement>(id: string): T {
@@ -19,19 +19,18 @@ function getAudioContextConstructor(): AudioContextConstructor | undefined {
     return w.AudioContext ?? w.webkitAudioContext;
 }
 
-function isRunning(context: AudioContext): boolean {
-    return context.state === 'running';
-}
-
-const noticesElement = requireElement<HTMLElement>('notices');
-const statusElement = requireElement<HTMLElement>('info');
-const channelsElement = requireElement<HTMLElement>('channels');
-const startButton = requireElement<HTMLButtonElement>('start');
-const pauseButton = requireElement<HTMLButtonElement>('pause');
+const noticesElement = requireElement<HTMLElement>("notices");
+const statusElement = requireElement<HTMLElement>("info");
+const channelsElement = requireElement<HTMLElement>("channels");
+const masterHoldInput = requireElement<HTMLInputElement>("hold");
 
 let audioContext: AudioContext | null = null;
-let channels: Channels | null = null;
-let pausedByUser = false;
+let audioSetup: Promise<void> | null = null;
+
+const channels = new Channels({
+    requestAudio: () => ensureAudio(),
+});
+channelsElement.replaceChildren(channels.element);
 
 function findNotice(code: string): HTMLElement | null {
     for (const child of Array.from(noticesElement.children)) {
@@ -46,14 +45,14 @@ function showNotice(kind: NoticeKind, message: string, code?: string): void {
     const existing = code ? findNotice(code) : null;
     if (existing) {
         existing.className = `notice notice--${kind}`;
-        existing.setAttribute('role', NOTICE_ROLES[kind]);
+        existing.setAttribute("role", NOTICE_ROLES[kind]);
         existing.textContent = message;
         existing.dataset.kind = kind;
         return;
     }
-    const notice = document.createElement('p');
+    const notice = document.createElement("p");
     notice.className = `notice notice--${kind}`;
-    notice.setAttribute('role', NOTICE_ROLES[kind]);
+    notice.setAttribute("role", NOTICE_ROLES[kind]);
     notice.textContent = message;
     notice.dataset.kind = kind;
     if (code) {
@@ -75,21 +74,23 @@ function clearNoticesByKind(kind: NoticeKind): void {
 }
 
 function showIssue(issue: AudioIssue): void {
-    showNotice('error', audioIssueMessage(issue), `audio-${issue.kind}`);
+    showNotice("error", audioIssueMessage(issue), `audio-${issue.kind}`);
 }
 
 function updateStatus(): void {
     if (!audioContext) {
-        statusElement.textContent = 'Audio is off. Press "Start audio" to begin.';
+        statusElement.textContent = "Audio idle — uncheck HOLD or adjust a control to start the generator.";
         return;
     }
-    const state = pausedByUser ? 'paused' : audioContext.state;
-    statusElement.textContent = `State: ${state} · Sample rate: ${audioContext.sampleRate} Hz · Output channels: ${audioContext.destination.channelCount}`;
+    const holdSuffix = masterHoldInput.checked ? " · Master HOLD on" : "";
+    statusElement.textContent =
+        `State: ${audioContext.state} · Sample rate: ${audioContext.sampleRate} Hz` +
+        ` · Output channels: ${audioContext.destination.channelCount}${holdSuffix}`;
 }
 
 async function checkAudioOutputDevices(): Promise<void> {
     const mediaDevices = navigator.mediaDevices;
-    if (!mediaDevices || typeof mediaDevices.enumerateDevices !== 'function') {
+    if (!mediaDevices || typeof mediaDevices.enumerateDevices !== "function") {
         return;
     }
     try {
@@ -97,11 +98,11 @@ async function checkAudioOutputDevices(): Promise<void> {
         if (devices.length === 0) {
             return;
         }
-        const hasOutput = devices.some((device) => device.kind === 'audiooutput');
+        const hasOutput = devices.some((device) => device.kind === "audiooutput");
         if (hasOutput) {
-            clearNotice('audio-no-device');
+            clearNotice("audio-no-device");
         } else {
-            showNotice('warning', audioIssueMessage({ kind: 'no-device' }), 'audio-no-device');
+            showNotice("warning", audioIssueMessage({ kind: "no-device" }), "audio-no-device");
         }
     } catch {
         // Device enumeration is best-effort and may be denied.
@@ -109,7 +110,7 @@ async function checkAudioOutputDevices(): Promise<void> {
 }
 
 function drawChannels(): void {
-    channels?.channels.forEach((channel) => channel.drawAnalyser());
+    channels.channels.forEach((channel) => channel.drawAnalyser());
 }
 
 function handleStateChange(): void {
@@ -117,124 +118,130 @@ function handleStateChange(): void {
         return;
     }
     updateStatus();
-    if (audioContext.state !== 'running') {
-        if (audioContext.state === 'suspended' && !pausedByUser) {
-            showNotice('warning', 'Audio playback was suspended by the browser. Press "Resume" to continue.', 'audio-suspended');
-        }
-        pauseButton.textContent = 'Resume';
-        pauseButton.setAttribute('aria-pressed', 'true');
-    } else {
-        clearNotice('audio-suspended');
-        clearNotice('audio-blocked');
-        pauseButton.textContent = 'Pause';
-        pauseButton.setAttribute('aria-pressed', 'false');
+    if (audioContext.state === "running") {
+        clearNotice("audio-suspended");
+        clearNotice("audio-blocked");
+    } else if (audioContext.state === "suspended") {
+        showNotice(
+            "warning",
+            "Audio playback was suspended by the browser. Adjust a control or toggle HOLD to resume.",
+            "audio-suspended",
+        );
     }
 }
 
-async function startAudio(): Promise<void> {
+function teardownAudio(): void {
+    const context = audioContext;
+    if (!context) {
+        return;
+    }
+    audioContext = null;
+    context.removeEventListener("statechange", handleStateChange);
+    channels.detach();
+    void context.close().catch(() => undefined);
+}
+
+async function startOrResumeAudio(): Promise<void> {
+    if (audioContext && audioContext.state === "closed") {
+        teardownAudio();
+    }
+
     if (audioContext) {
-        return;
-    }
-    const AudioContextClass = getAudioContextConstructor();
-    if (!AudioContextClass) {
-        showIssue({ kind: 'unsupported' });
-        startButton.disabled = true;
-        return;
-    }
-    startButton.disabled = true;
-    clearNoticesByKind('error');
-    try {
-        const context = new AudioContextClass({ latencyHint: 'interactive' });
-        audioContext = context;
-        context.addEventListener('statechange', handleStateChange);
-        if (context.state !== 'running') {
-            await context.resume();
-        }
-        if (context.state !== 'running') {
-            context.removeEventListener('statechange', handleStateChange);
-            void context.close().catch(() => undefined);
-            audioContext = null;
-            showIssue({ kind: 'blocked' });
-            startButton.disabled = false;
+        try {
+            if (audioContext.state !== "running") {
+                await audioContext.resume();
+            }
+        } catch (error) {
+            showIssue(classifyAudioError(error));
             updateStatus();
             return;
         }
-        channels = new Channels(context);
-        channelsElement.replaceChildren(channels.element);
-        pausedByUser = false;
-        startButton.hidden = true;
-        pauseButton.disabled = false;
-        pauseButton.textContent = 'Pause';
-        pauseButton.setAttribute('aria-pressed', 'false');
+        if (audioContext.state !== "running") {
+            showIssue({ kind: "blocked" });
+        } else {
+            clearNotice("audio-blocked");
+            clearNotice("audio-suspended");
+            drawChannels();
+        }
+        updateStatus();
+        return;
+    }
+
+    const AudioContextClass = getAudioContextConstructor();
+    if (!AudioContextClass) {
+        showIssue({ kind: "unsupported" });
+        return;
+    }
+    clearNoticesByKind("error");
+    try {
+        const context = new AudioContextClass({ latencyHint: "interactive" });
+        audioContext = context;
+        context.addEventListener("statechange", handleStateChange);
+        channels.attach(context);
+        if (context.state !== "running") {
+            await context.resume();
+        }
+        if (context.state !== "running") {
+            teardownAudio();
+            showIssue({ kind: "blocked" });
+            updateStatus();
+            return;
+        }
+        clearNotice("audio-blocked");
+        clearNotice("audio-suspended");
         updateStatus();
         void checkAudioOutputDevices();
         drawChannels();
     } catch (error) {
-        audioContext?.removeEventListener('statechange', handleStateChange);
-        void audioContext?.close().catch(() => undefined);
-        audioContext = null;
+        teardownAudio();
         showIssue(classifyAudioError(error));
-        startButton.disabled = false;
         updateStatus();
     }
 }
 
-async function togglePause(): Promise<void> {
-    if (!audioContext) {
+/**
+ * Audio is only created or resumed from a user gesture (a control change),
+ * which keeps the page compliant with browser autoplay policies.
+ */
+function ensureAudio(): void {
+    if (audioContext?.state === "running") {
         return;
     }
-    if (audioContext.state === 'running') {
-        pausedByUser = true;
-        await audioContext.suspend();
-        pauseButton.textContent = 'Resume';
-        pauseButton.setAttribute('aria-pressed', 'true');
-        updateStatus();
+    if (audioSetup) {
         return;
     }
-    pausedByUser = false;
-    try {
-        await audioContext.resume();
-    } catch (error) {
-        showIssue(classifyAudioError(error));
-    }
-    if (isRunning(audioContext)) {
-        clearNotice('audio-suspended');
-        pauseButton.textContent = 'Pause';
-        pauseButton.setAttribute('aria-pressed', 'false');
-    } else {
-        pauseButton.textContent = 'Resume';
-        pauseButton.setAttribute('aria-pressed', 'true');
-    }
+    audioSetup = startOrResumeAudio().finally(() => {
+        audioSetup = null;
+    });
+    void audioSetup;
+}
+
+masterHoldInput.addEventListener("change", () => {
+    channels.setMasterHold(masterHoldInput.checked);
     updateStatus();
-}
-
-startButton.addEventListener('click', () => {
-    void startAudio();
-});
-pauseButton.addEventListener('click', () => {
-    void togglePause();
 });
 
 if (!getAudioContextConstructor()) {
-    showIssue({ kind: 'unsupported' });
-    startButton.disabled = true;
+    showIssue({ kind: "unsupported" });
 }
 
-navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+navigator.mediaDevices?.addEventListener?.("devicechange", () => {
     void checkAudioOutputDevices();
 });
 void checkAudioOutputDevices();
 
-window.addEventListener('pagehide', (event) => {
-    if (!event.persisted && audioContext) {
-        void audioContext.close();
+window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) {
+        teardownAudio();
     }
 });
 
-window.addEventListener('pageshow', (event) => {
+window.addEventListener("pageshow", (event) => {
     if (event.persisted) {
         drawChannels();
     }
 });
 
 updateStatus();
+drawChannels();
+
